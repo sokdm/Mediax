@@ -1,0 +1,47 @@
+.env
+venv/
+__pycache__/
+*.pyc
+*.log
+*.sqlite3
+*.db
+cookies.txt
+cookies.json
+*.cookies
+cookies/
+session/
+sessions/
+.firefox/
+
+# Backups
+*.bak
+*.backup
+
+# Temporary data
+cache.json
+data.json
+
+# Secrets and sessions
+.env
+cookies/
+cookies.txt
+cookies.json
+*.cookies
+session/
+sessions/
+
+# Backup files
+*.bak
+*.backup
+
+# Temporary runtime data
+cache.json
+data.json
+
+# Private sessions
+sessions/
+session/
+cookies/
+cookies.txt
+cookies.json
+*.cookies
