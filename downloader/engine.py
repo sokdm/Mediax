@@ -101,6 +101,7 @@ def collect_files(folder):
 
 
 def download_gallery(url, folder, platform):
+    logger.info("Cookies file found: %s (%s)", COOKIES_FILE.is_file(), COOKIES_FILE)
     command = [
         "gallery-dl",
         "-D", str(folder),
