@@ -1,9 +1,11 @@
 import logging
+import os
+import socket
 
 import httpx
 
 from telegram import BotCommand, Update
-from telegram.error import NetworkError, TimedOut
+from telegram.error import Conflict, NetworkError, TimedOut
 from telegram.ext import (
     ApplicationBuilder,
     CallbackQueryHandler,
@@ -41,6 +43,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 logging.getLogger("telegram").setLevel(logging.WARNING)
 logging.getLogger("telegram.ext").setLevel(logging.INFO)
+logging.getLogger("telegram.ext.Updater").setLevel(logging.INFO)
 
 logger = logging.getLogger("MediaX")
 
@@ -57,31 +60,63 @@ COMMANDS = [
 ]
 
 
+def log_worker_identity():
+    logger.info("========== WORKER IDENTITY ==========")
+    logger.info("Hostname: %s", socket.gethostname())
+    logger.info("Process ID: %s", os.getpid())
+    logger.info("Platform: %s", os.getenv("RENDER", "Local"))
+    logger.info("=====================================")
+
+
 async def post_init(app):
+    logger.info("Telegram initialization successful.")
+
+    try:
+        bot_info = await app.bot.get_me()
+        logger.info(
+            "Connected bot: @%s | Telegram ID: %s",
+            bot_info.username,
+            bot_info.id
+        )
+    except Exception:
+        logger.exception("Could not retrieve Telegram bot information.")
+
     try:
         await app.bot.set_my_commands(COMMANDS)
+        logger.info("Telegram command menu configured.")
     except Exception:
-        logger.warning("Could not set the command menu.")
+        logger.exception("Could not set the command menu.")
+
+
+async def post_shutdown(app):
+    logger.info("Telegram application shutdown completed.")
 
 
 async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE):
     error = context.error
 
-    if isinstance(error, (TimedOut, NetworkError)):
-        logger.warning(
-            "Network problem talking to Telegram: %s", error
+    if isinstance(error, Conflict):
+        logger.critical(
+            "TELEGRAM POLLING CONFLICT detected. "
+            "Another process may be using getUpdates with this bot token."
         )
+        logger.exception("Polling conflict details:", exc_info=error)
         return
 
-    logger.error("Unhandled error", exc_info=error)
+    if isinstance(error, (TimedOut, NetworkError)):
+        logger.warning("Network problem talking to Telegram: %s", error)
+        return
+
+    logger.exception("Unhandled application error:", exc_info=error)
 
 
 def ipv4_transport():
-    # Forces IPv4. Termux often hangs on IPv6 connections.
     return httpx.AsyncHTTPTransport(local_address="0.0.0.0")
 
 
 def main():
+    log_worker_identity()
+
     logger.info("%s v%s starting...", BOT_NAME, BOT_VERSION)
 
     bot_request = HTTPXRequest(
@@ -109,6 +144,7 @@ def main():
         .request(bot_request)
         .get_updates_request(updates_request)
         .post_init(post_init)
+        .post_shutdown(post_shutdown)
         .build()
     )
 
@@ -144,13 +180,19 @@ def main():
     app.add_error_handler(on_error)
 
     logger.info("All handlers registered.")
-    logger.info("MediaX is online.")
+    logger.info("Starting Telegram polling...")
 
-    app.run_polling(
-        allowed_updates=Update.ALL_TYPES,
-        bootstrap_retries=5,
-        timeout=30
-    )
+    try:
+        app.run_polling(
+            allowed_updates=Update.ALL_TYPES,
+            bootstrap_retries=5,
+            timeout=30
+        )
+    except Exception:
+        logger.exception("MediaX stopped because of an unexpected exception.")
+        raise
+    finally:
+        logger.warning("MediaX main process is exiting.")
 
 
 if __name__ == "__main__":
