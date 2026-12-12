@@ -17,7 +17,14 @@ MAX_FILES = 20
 MAX_FILE_SIZE = 45 * 1024 * 1024
 MAX_TOTAL_SIZE = 120 * 1024 * 1024
 
-COOKIES_FILE = Path.home() / "cookies.txt"
+RENDER_COOKIES_FILE = Path("/etc/secrets/cookies.txt")
+LOCAL_COOKIES_FILE = Path.home() / "cookies.txt"
+
+COOKIES_FILE = (
+    RENDER_COOKIES_FILE
+    if RENDER_COOKIES_FILE.is_file()
+    else LOCAL_COOKIES_FILE
+)
 
 MEDIA_EXTENSIONS = {
     ".jpg", ".jpeg", ".png", ".webp", ".gif",
